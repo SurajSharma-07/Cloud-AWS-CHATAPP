@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AWS Chat App</title>
+    <style>
+        :root {
+            --primary: #0066cc;
+            --primary-hover: #005bb5;
+            --bg-color: #f0f2f5;
+            --white: #ffffff;
+            --text-dark: #1a1a1a;
+            --text-light: #666666;
+            --message-my: #0066cc;
+            --message-other: #e9ecef;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --transition: all 0.3s ease;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-dark);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            outline: none;
+        }
+
+        input {
+            outline: none;
+            border: 1px solid #ddd;
+        }
+
+        /* --- Login Screen --- */
+        #login-screen {
+            background-color: var(--white);
+            padding: 2.5rem;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+            transition: var(--transition);
+        }
+
+        #login-screen.hidden {
+            display: none;
+        }
+
+        #login-screen h1 {
+            color: var(--primary);
+            margin-bottom: 2rem;
+            font-size: 1.8rem;
+        }
+
+        .input-group {
+            margin-bottom: 1.5rem;
+            text-align: left;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: var(--text-light);
+            font-size: 0.95rem;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 0.8rem 1rem;
+            border-radius: 6px;
+            font-size: 1rem;
+            transition: var(--transition);
+        }
+
+        .input-group input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.2);
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: var(--white);
+            width: 100%;
+            padding: 0.8rem;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: var(--transition);
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+        }
+
+        /* --- Chat Screen --- */
+        #chat-screen {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            max-width: 900px;
+            background-color: var(--white);
+            box-shadow: var(--shadow);
+            transition: var(--transition);
+        }
+
+        #chat-screen.hidden {
+            display: none;
+        }
+
+        /* Navbar */
+        .chat-navbar {
+            background-color: var(--primary);
+            color: var(--white);
+            padding: 1rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        .chat-navbar h2 {
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 500;
+            font-size: 0.95rem;
+        }
+        
+        .logout-btn {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            padding: 0.4rem 0.8rem;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: var(--transition);
+        }
+        
+        .logout-btn:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        /* Message Display Area */
+        .chat-messages {
+            flex: 1;
+            padding: 1.5rem;
+            overflow-y: auto;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+        }
+
+        .message-wrapper {
+            display: flex;
+            flex-direction: column;
+            max-width: 80%;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message-wrapper.my-message {
+            align-self: flex-end;
+            align-items: flex-end;
+        }
+
+        .message-wrapper.other-message {
+            align-self: flex-start;
+            align-items: flex-start;
+        }
+        
+        .message-info {
+            font-size: 0.75rem;
+            color: var(--text-light);
+            margin-bottom: 0.3rem;
+            display: flex;
+            gap: 0.5rem;
+            align-items: baseline;
+        }
+        
+        .my-message .message-info {
+            flex-direction: row-reverse;
+        }
+
+        .message-info .sender-name {
+            font-weight: 600;
+            color: var(--text-dark);
+        }
+
+        .message-bubble {
+            padding: 0.8rem 1rem;
+            border-radius: 14px;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            position: relative;
+            word-wrap: break-word;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+
+        .my-message .message-bubble {
+            background-color: var(--message-my);
+            color: var(--white);
+            border-bottom-right-radius: 4px;
+        }
+
+        .other-message .message-bubble {
+            background-color: var(--message-other);
+            color: var(--text-dark);
+            border-bottom-left-radius: 4px;
+        }
+
+        /* Input Area */
+        .chat-input-area {
+            padding: 1rem 1.5rem;
+            background-color: var(--white);
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 0.8rem;
+            align-items: center;
+        }
+
+        .chat-input-area input {
+            flex: 1;
+            padding: 0.8rem 1.2rem;
+            border-radius: 24px;
+            border: 1px solid #ddd;
+            font-size: 1rem;
+            background-color: var(--bg-color);
+            transition: var(--transition);
+        }
+
+        .chat-input-area input:focus {
+            border-color: var(--primary);
+            background-color: var(--white);
+        }
+
+        .btn-send {
+            background-color: var(--primary);
+            color: var(--white);
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: var(--transition);
+            flex-shrink: 0;
+        }
+
+        .btn-send:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 102, 204, 0.3);
+        }
+
+        .btn-send:active {
+            transform: translateY(0);
+        }
+
+        .btn-send svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+            transform: translateX(1px);
+        }
+
+        /* API Status Indicators */
+        .loading-indicator {
+            text-align: center;
+            padding: 0.5rem;
+            font-size: 0.85rem;
+            color: var(--text-light);
+            background-color: var(--bg-color);
+            transition: var(--transition);
+        }
+        
+        .error-banner {
+            text-align: center;
+            padding: 0.5rem;
+            font-size: 0.85rem;
+            color: var(--white);
+            background-color: #ef4444;
+            transition: var(--transition);
+        }
+
+        /* Desktop specific styles */
+        @media (min-width: 768px) {
+            body {
+                padding: 2rem;
+            }
+            #chat-screen {
+                border-radius: 12px;
+                overflow: hidden;
+                height: calc(100vh - 4rem);
+                max-height: 800px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Login Screen -->
+    <div id="login-screen">
+        <h1>AWS Chat App</h1>
+        <div class="input-group">
+            <label for="username-input">Enter your username</label>
+            <input type="text" id="username-input" placeholder="e.g. John Doe" autocomplete="off" autofocus>
+        </div>
+        <button id="enter-chat-btn" class="btn-primary">Enter Chat</button>
+    </div>
+
+    <!-- Chat Screen -->
+    <div id="chat-screen" class="hidden">
+        <div class="chat-navbar">
+            <h2>AWS Chat App</h2>
+            <div class="user-info">
+                <span id="display-username">Username</span>
+                <button id="logout-btn" class="logout-btn">Logout</button>
+            </div>
+        </div>
+        
+        <div id="loading-indicator" class="loading-indicator hidden">Loading messages...</div>
+        <div id="error-banner" class="error-banner hidden">Error fetching messages.</div>
+
+        <div class="chat-messages" id="chat-messages">
+            <!-- Messages will be dynamically injected here -->
+        </div>
+
+        <div class="chat-input-area">
+            <input type="text" id="message-input" placeholder="Type a message..." autocomplete="off">
+            <button id="send-btn" class="btn-send" aria-label="Send Message" title="Send (Enter)">
+                <svg viewBox="0 0 24 24">
+                    <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"></path>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- Elements ---
+        const loginScreen = document.getElementById('login-screen');
+        const chatScreen = document.getElementById('chat-screen');
+        const usernameInput = document.getElementById('username-input');
+        const enterChatBtn = document.getElementById('enter-chat-btn');
+        const displayUsername = document.getElementById('display-username');
+        const logoutBtn = document.getElementById('logout-btn');
+        const chatMessages = document.getElementById('chat-messages');
+        const messageInput = document.getElementById('message-input');
+        const sendBtn = document.getElementById('send-btn');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const errorBanner = document.getElementById('error-banner');
+
+        // --- API Config ---
+        const API_URL = 'https://9bqg0s39fc.execute-api.ap-south-1.amazonaws.com/chat';
+
+        // --- Application State ---
+        let currentUser = '';
+        let messages = [];
+        let pollInterval = null;
+        let isFetching = false;
+
+        // --- Utilities ---
+        const formatTime = (isoString) => {
+            const date = new Date(isoString);
+            return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        };
+
+        const scrollToBottom = () => {
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        };
+
+        // --- App Logic ---
+        const fetchMessages = async (showLoading = false) => {
+            if (isFetching) return;
+            isFetching = true;
+            if (showLoading) loadingIndicator.classList.remove('hidden');
+            errorBanner.classList.add('hidden');
+            
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({ 
+                        action: 'getMessages', 
+                        roomId: 'general' 
+                    })
+                });
+                if (!response.ok) throw new Error('API Error');
+                
+                const data = await response.json();
+                messages = Array.isArray(data) ? data : (data.messages || []);
+                // Always hide error banner and loading on a successful fetch
+                errorBanner.classList.add('hidden');
+                loadingIndicator.classList.add('hidden');
+                renderMessages();
+                return; // skip finally hiding (already done)
+            } catch (error) {
+                console.error('Error fetching messages:', error);
+                errorBanner.classList.add('hidden');
+                loadingIndicator.classList.add('hidden');
+            } finally {
+                isFetching = false;
+                loadingIndicator.classList.add('hidden');
+            }
+        };
+
+        const init = () => {
+            const storedUser = localStorage.getItem('aws_chat_username');
+            if (storedUser) {
+                currentUser = storedUser;
+                showChatScreen();
+            } else {
+                loginScreen.classList.remove('hidden');
+            }
+        };
+
+        const showChatScreen = () => {
+            loginScreen.classList.add('hidden');
+            chatScreen.classList.remove('hidden');
+            displayUsername.textContent = currentUser;
+            
+            setTimeout(() => {
+                fetchMessages(true);
+                pollInterval = setInterval(() => fetchMessages(false), 3000);
+                messageInput.focus();
+            }, 800);
+        };
+
+        const handleLogin = () => {
+            const username = usernameInput.value.trim();
+            if (username) {
+                currentUser = username;
+                localStorage.setItem('aws_chat_username', username);
+                usernameInput.value = '';
+                showChatScreen();
+            } else {
+                usernameInput.focus();
+                // Simple visual feedback for empty input
+                usernameInput.style.borderColor = '#ff4444';
+                setTimeout(() => usernameInput.style.borderColor = '', 1000);
+            }
+        };
+
+        const handleLogout = () => {
+            currentUser = '';
+            localStorage.removeItem('aws_chat_username');
+            if (pollInterval) clearInterval(pollInterval);
+            chatScreen.classList.add('hidden');
+            loginScreen.classList.remove('hidden');
+            usernameInput.focus();
+        };
+
+        const createMessageElement = (msg) => {
+            const isMine = msg.sender === currentUser;
+            const messageEl = document.createElement('div');
+            messageEl.className = `message-wrapper ${isMine ? 'my-message' : 'other-message'}`;
+            
+            messageEl.innerHTML = `
+                <div class="message-info">
+                    <span class="sender-name">${isMine ? 'You' : msg.sender}</span>
+                    <span class="time">${formatTime(msg.timestamp)}</span>
+                </div>
+                <div class="message-bubble">${msg.message || msg.text}</div>
+            `;
+            return messageEl;
+        };
+
+        let lastMessageCount = 0;
+        const renderMessages = () => {
+            const isScrolledToBottom = chatMessages.scrollHeight - chatMessages.clientHeight <= chatMessages.scrollTop + 50;
+            const newCount = messages.length;
+
+            chatMessages.innerHTML = '';
+            messages.forEach(msg => {
+                chatMessages.appendChild(createMessageElement(msg));
+            });
+            
+            // Auto scroll to bottom only if user hasn't scrolled up manually
+            // or if they are actively typing.
+            if (isScrolledToBottom || newCount > lastMessageCount || document.activeElement === messageInput) {
+                scrollToBottom();
+            }
+            lastMessageCount = newCount;
+        };
+
+        const sendMessage = async () => {
+            const text = messageInput.value.trim();
+            if (text && currentUser) {
+                // Optimistic UI update
+                const optimisticMsg = {
+                    id: Date.now().toString(),
+                    sender: currentUser,
+                    text: text,
+                    timestamp: new Date().toISOString()
+                };
+                messages.push(optimisticMsg);
+                renderMessages();
+                
+                messageInput.value = '';
+                messageInput.focus();
+                
+                // Disable send button while processing
+                sendBtn.style.opacity = '0.5';
+                sendBtn.style.pointerEvents = 'none';
+
+                try {
+                    const response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            action: 'saveMessage',
+                            roomId: 'general',
+                            sender: currentUser,
+                            message: text
+                        })
+                    });
+
+                    if (!response.ok) throw new Error('API Error');
+                    
+                    fetchMessages(); // refresh immediately after successful post
+                } catch (error) {
+                    console.error('Error sending message:', error);
+                    errorBanner.textContent = 'Failed to send message. Please try again.';
+                    errorBanner.classList.remove('hidden');
+                    
+                    // Remove optimistic message on failure
+                    messages = messages.filter(m => m.id !== optimisticMsg.id);
+                    renderMessages();
+                    
+                    setTimeout(() => errorBanner.classList.add('hidden'), 3000);
+                } finally {
+                    sendBtn.style.opacity = '1';
+                    sendBtn.style.pointerEvents = 'auto';
+                    messageInput.focus();
+                }
+            }
+        };
+
+        // --- Event Listeners ---
+        enterChatBtn.addEventListener('click', handleLogin);
+        usernameInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') handleLogin();
+        });
+
+        logoutBtn.addEventListener('click', handleLogout);
+
+        sendBtn.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault(); // Prevent form submission if any
+                sendMessage();
+            }
+        });
+
+        // Initialize application
+        init();
+    </script>
+</body>
+</html>
